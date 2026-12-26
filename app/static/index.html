@@ -15,203 +15,330 @@
       theme: {
         extend: {
           fontFamily: {
-            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
             mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
           },
           colors: {
-            brand: {
-              50: '#F0FDFA',
-              100: '#CCFBF1',
-              600: '#0D9488',
-              700: '#0F766E',
-              800: '#115E59',
+            accent: {
+              50: '#EEF2FF',
+              100: '#E0E7FF',
+              200: '#C7D2FE',
+              500: '#6366F1',
+              600: '#4F46E5',
+              700: '#4338CA',
             },
+            canvas: '#F8FAFC',
+            line: '#E2E8F0',
+            muted: '#64748B',
+          },
+          boxShadow: {
+            card: '0 1px 2px rgba(15, 23, 42, 0.04)',
+            elevated: '0 4px 14px -4px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04)',
           },
         },
       },
     };
   </script>
   <style>
+    html {
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+    .font-mono-raw {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-ligatures: none;
+    }
     @keyframes pulseHighlight {
-      0%   { box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.35); background-color: #F0FDFA; }
-      100% { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0); background-color: #FFFFFF; }
+      0% {
+        box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.28);
+        border-color: #4F46E5;
+        background-color: #EEF2FF;
+      }
+      100% {
+        box-shadow: 0 0 0 0 rgba(79, 70, 229, 0);
+        border-color: #E2E8F0;
+        background-color: #FFFFFF;
+      }
     }
     .chunk-highlight {
       animation: pulseHighlight 1.6s ease-out;
-      border-color: #0F766E !important;
+    }
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .skeleton {
+      background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s ease-in-out infinite;
     }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+<body class="bg-canvas text-slate-900 font-sans antialiased min-h-screen flex flex-col">
 
-  <!-- Header -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-brand-700 flex items-center justify-center shrink-0 shadow-sm">
-          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <!-- Top Header -->
+  <header class="bg-white/90 backdrop-blur-md border-b border-line sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-accent-600 flex items-center justify-center shrink-0 shadow-sm ring-1 ring-inset ring-white/15">
+          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="11" cy="11" r="6"></circle>
             <line x1="20" y1="20" x2="15.5" y2="15.5"></line>
           </svg>
         </div>
-        <div class="min-w-0">
-          <h1 class="text-base font-semibold tracking-tight text-slate-900 leading-tight">DocLens RAG</h1>
-          <p class="text-xs text-slate-500 truncate">Grounded PDF Q&amp;A &middot; pgvector &amp; Gemini</p>
+        <div class="flex items-baseline gap-2.5 min-w-0">
+          <h1 class="text-[15px] font-semibold tracking-[-0.015em] text-slate-900 whitespace-nowrap">DocLens RAG</h1>
+          <span class="hidden sm:inline text-xs text-muted truncate">Grounded PDF Q&amp;A</span>
         </div>
       </div>
 
-      <!-- Status badges -->
+      <!-- Compact Pill Status Badges -->
       <div class="flex items-center gap-2 shrink-0" aria-live="polite">
-        <span id="badge-pgvector" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600">
-          <span class="w-2 h-2 rounded-full bg-slate-300"></span>
-          <span>pgvector: checking</span>
+        <span id="badge-pgvector" class="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-medium text-muted shadow-card transition-colors">
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
+          <span>pgvector</span>
         </span>
-        <span id="badge-gemini" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600">
-          <span class="w-2 h-2 rounded-full bg-slate-300"></span>
-          <span>GEMINI_API_KEY: checking</span>
+        <span id="badge-gemini" class="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-medium text-muted shadow-card transition-colors">
+          <span class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>
+          <span>Gemini API</span>
         </span>
       </div>
     </div>
   </header>
 
-  <!-- Optional notice when GEMINI_API_KEY is missing -->
-  <div id="api-key-banner" class="hidden bg-amber-50 border-b border-amber-200">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4 text-xs sm:text-sm text-amber-900">
-      <p>
-        <strong class="font-semibold">GEMINI_API_KEY not set.</strong>
-        Copy <code class="font-mono bg-amber-100 px-1.5 py-0.5 rounded text-xs">.env.example</code> to
-        <code class="font-mono bg-amber-100 px-1.5 py-0.5 rounded text-xs">.env</code>, add your Gemini API key, and restart the container to upload and ask questions.
-      </p>
-      <button id="dismiss-banner-btn" type="button" class="text-amber-700 hover:text-amber-900 font-medium shrink-0 cursor-pointer">Dismiss</button>
+  <!-- Subtle Setup Banner (visible only when GEMINI_API_KEY is missing) -->
+  <div id="api-key-banner" class="hidden bg-amber-50/90 border-b border-amber-200/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex items-center justify-between gap-4 text-xs text-amber-900">
+      <div class="flex items-center gap-2 min-w-0">
+        <svg class="w-3.5 h-3.5 text-amber-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+        <p class="truncate sm:whitespace-normal">
+          <span class="font-medium">Gemini API key missing.</span>
+          Copy <code class="font-mono-raw bg-amber-100/80 border border-amber-200/80 px-1 py-0.5 rounded text-[11px]">.env.example</code> to
+          <code class="font-mono-raw bg-amber-100/80 border border-amber-200/80 px-1 py-0.5 rounded text-[11px]">.env</code>, set <code class="font-mono-raw bg-amber-100/80 border border-amber-200/80 px-1 py-0.5 rounded text-[11px]">GEMINI_API_KEY</code>, and restart the container to index &amp; query PDFs.
+        </p>
+      </div>
+      <button id="dismiss-banner-btn" type="button" class="text-amber-700 hover:text-amber-950 font-medium px-2 py-0.5 rounded-md hover:bg-amber-100/70 transition shrink-0 cursor-pointer">
+        Dismiss
+      </button>
     </div>
   </div>
 
-  <!-- Main Workspace -->
+  <!-- Main 2-Column Workspace -->
   <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-      <!-- Left Column: Upload & Documents -->
-      <aside class="lg:col-span-4 space-y-6">
+      <!-- Left Sidebar (4 cols) -->
+      <aside class="lg:col-span-4 space-y-5">
 
-        <!-- PDF Upload Dropzone -->
-        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-slate-900">Upload PDF</h2>
-            <span class="text-xs text-slate-400">Max 20 MB</span>
+        <!-- Upload PDF Card -->
+        <section class="bg-white rounded-xl border border-line shadow-card p-5">
+          <div class="flex items-center justify-between mb-3.5">
+            <h2 class="text-sm font-semibold tracking-[-0.01em] text-slate-900">Upload PDF</h2>
+            <span class="text-[11px] font-medium text-muted">Max 20 MB</span>
           </div>
 
           <label
             id="dropzone"
             for="pdf-input"
-            class="group flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/70 px-4 py-7 text-center cursor-pointer transition-colors hover:border-brand-600 hover:bg-brand-50/40"
+            class="group relative flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-5 py-7 text-center cursor-pointer transition-all duration-150 hover:border-accent-500 hover:bg-accent-50/40"
           >
             <input id="pdf-input" type="file" accept="application/pdf,.pdf" class="sr-only" />
-            <div class="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center mb-3 text-slate-500 group-hover:text-brand-700 group-hover:border-brand-100 transition-colors">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <div id="dropzone-icon-wrap" class="w-9 h-9 rounded-lg bg-white border border-line shadow-card flex items-center justify-center mb-3 text-slate-500 group-hover:text-accent-600 group-hover:border-accent-200 transition-colors">
+              <svg id="dropzone-upload-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 16V4"></path>
                 <path d="m7 9 5-5 5 5"></path>
                 <path d="M20 16v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3"></path>
               </svg>
+              <svg id="dropzone-spinner" class="hidden w-4 h-4 animate-spin text-accent-600" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+              </svg>
             </div>
-            <p class="text-sm font-medium text-slate-700">Drop a PDF here, or <span class="text-brand-700 underline underline-offset-2">browse</span></p>
-            <p class="text-xs text-slate-500 mt-1">Text is chunked (~500 chars) &amp; embedded into pgvector</p>
+            <p class="text-[13px] font-medium text-slate-800">
+              Drop a PDF here, or <span class="text-accent-600 group-hover:text-accent-700 underline decoration-accent-200 underline-offset-2">browse</span>
+            </p>
+            <p class="text-xs text-muted mt-1">Auto-chunked &amp; embedded into pgvector</p>
           </label>
 
-          <div id="upload-status" class="hidden mt-3 text-xs rounded-lg px-3 py-2 border" role="status"></div>
+          <div id="upload-status" class="hidden mt-3 text-xs rounded-lg px-3 py-2 border transition-all" role="status"></div>
         </section>
 
-        <!-- Indexed Documents -->
-        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-slate-900">Indexed Documents</h2>
-            <span id="doc-count-pill" class="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">0</span>
+        <!-- Indexed Documents Card -->
+        <section class="bg-white rounded-xl border border-line shadow-card p-5">
+          <div class="flex items-center justify-between mb-3.5">
+            <h2 class="text-sm font-semibold tracking-[-0.01em] text-slate-900">Indexed Documents</h2>
+            <span id="doc-count-pill" class="text-[11px] font-mono-raw font-medium bg-slate-100 text-muted px-2 py-0.5 rounded-md">0</span>
           </div>
 
-          <p class="text-xs text-slate-500 mb-3">Click a document to focus retrieval on it, or query all indexed files.</p>
+          <button
+            id="scope-all-btn"
+            type="button"
+            class="hidden w-full mb-2.5 flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition cursor-pointer"
+          >
+            <span class="flex items-center gap-2">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h10"></path>
+              </svg>
+              <span>All documents</span>
+            </span>
+            <span id="scope-all-check" class="text-[11px]">Active</span>
+          </button>
 
-          <ul id="documents-list" class="space-y-2">
-            <li class="text-xs text-slate-400 italic py-4 text-center">No documents indexed yet.</li>
+          <ul id="documents-list" class="space-y-1.5">
+            <li class="py-7 px-3 flex flex-col items-center text-center">
+              <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                </svg>
+              </div>
+              <p class="text-xs text-muted">Upload a PDF to start asking questions.</p>
+            </li>
           </ul>
         </section>
+
       </aside>
 
-      <!-- Right Column: Ask, Answer, Retrieved Chunks -->
-      <section class="lg:col-span-8 space-y-6">
+      <!-- Right Main Area (8 cols) -->
+      <section class="lg:col-span-8 space-y-5">
 
-        <!-- Question Input -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h2 class="text-sm font-semibold text-slate-900">Ask Your Documents</h2>
-            <div id="scope-pill" class="inline-flex items-center gap-1.5 text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">
-              <span>Scope: All documents</span>
+        <!-- Prominent Ask a Question Card -->
+        <div class="bg-white rounded-xl border border-line shadow-elevated p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+            <div class="flex items-center gap-2.5">
+              <h2 class="text-sm font-semibold tracking-[-0.01em] text-slate-900">Ask a Question</h2>
+              <span id="scope-pill" class="inline-flex items-center gap-1.5 text-[11px] font-medium bg-slate-100 text-muted px-2.5 py-0.5 rounded-full">
+                All documents
+              </span>
+            </div>
+
+            <!-- Top-k selector -->
+            <div class="flex items-center gap-1.5" title="Number of top retrieved chunks displayed">
+              <label for="topk-select" class="text-[11px] font-medium text-muted">Top-k</label>
+              <select
+                id="topk-select"
+                class="rounded-lg border border-line bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-accent-500/25 focus:border-accent-600 transition cursor-pointer"
+              >
+                <option value="2">2 chunks</option>
+                <option value="3">3 chunks</option>
+                <option value="4" selected>4 chunks</option>
+              </select>
             </div>
           </div>
 
-          <form id="ask-form" class="space-y-3">
-            <label for="question-input" class="sr-only">Your question</label>
-            <textarea
-              id="question-input"
-              rows="2"
-              maxlength="1000"
-              placeholder="Ask a specific question about your uploaded PDF..."
-              class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/30 focus:border-brand-700 resize-none transition"
-            ></textarea>
+          <form id="ask-form" class="relative">
+            <div class="rounded-xl border border-line bg-slate-50/50 focus-within:bg-white focus-within:border-accent-600 focus-within:ring-4 focus-within:ring-accent-500/10 transition-all">
+              <label for="question-input" class="sr-only">Your question</label>
+              <textarea
+                id="question-input"
+                rows="2"
+                maxlength="1000"
+                placeholder="Ask anything grounded in your uploaded PDFs..."
+                class="w-full bg-transparent px-4 pt-3.5 pb-2 text-[14px] leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none resize-none"
+              ></textarea>
 
-            <div class="flex items-center justify-between gap-3">
-              <span class="text-xs text-slate-400 hidden sm:inline">Press <kbd class="font-mono bg-slate-100 border border-slate-200 rounded px-1 py-0.5 text-[11px]">Enter</kbd> to ask &middot; <kbd class="font-mono bg-slate-100 border border-slate-200 rounded px-1 py-0.5 text-[11px]">Shift+Enter</kbd> for newline</span>
-              <button
-                id="ask-btn"
-                type="submit"
-                class="ml-auto inline-flex items-center gap-2 rounded-xl bg-brand-700 hover:bg-brand-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-medium px-4 py-2 transition shadow-sm cursor-pointer"
-              >
-                <span id="ask-btn-label">Ask</span>
-                <svg id="ask-spinner" class="hidden w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
-                </svg>
-              </button>
+              <div class="flex items-center justify-between gap-3 px-3 pb-2.5 pt-1">
+                <span class="text-[11px] text-slate-400 hidden sm:inline pl-1">
+                  <kbd class="font-mono-raw bg-white border border-line rounded px-1.5 py-0.5 text-[10px] text-slate-500 shadow-card">Enter</kbd>
+                  <span class="ml-1">to ask</span>
+                  <span class="mx-1.5 text-slate-300">&middot;</span>
+                  <kbd class="font-mono-raw bg-white border border-line rounded px-1.5 py-0.5 text-[10px] text-slate-500 shadow-card">Shift+Enter</kbd>
+                  <span class="ml-1">for new line</span>
+                </span>
+
+                <button
+                  id="ask-btn"
+                  type="submit"
+                  class="ml-auto inline-flex items-center gap-2 rounded-lg bg-accent-600 hover:bg-accent-700 active:scale-[0.99] disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white text-[13px] font-medium px-4 py-2 transition shadow-sm cursor-pointer"
+                >
+                  <span id="ask-btn-label">Ask</span>
+                  <svg id="ask-arrow-icon" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                    <polyline points="12 5 19 12 12 19"></polyline>
+                  </svg>
+                  <svg id="ask-spinner" class="hidden w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                  </svg>
+                </button>
+              </div>
             </div>
           </form>
 
-          <div id="ask-error" class="hidden mt-3 text-xs rounded-lg border border-red-200 bg-red-50 text-red-800 px-3 py-2" role="alert"></div>
+          <div id="ask-error" class="hidden mt-3 flex items-center gap-2 text-xs rounded-lg border border-red-200 bg-red-50 text-red-800 px-3 py-2" role="alert"></div>
         </div>
 
-        <!-- Grounded Answer Box -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <!-- Answer Card -->
+        <section class="bg-white rounded-xl border border-line shadow-card p-5 sm:p-6">
           <div class="flex items-center justify-between gap-2 mb-3">
-            <h2 class="text-sm font-semibold text-slate-900">Grounded Answer</h2>
-            <span id="answer-meta" class="hidden text-xs font-medium px-2.5 py-0.5 rounded-full"></span>
-          </div>
-
-          <div id="answer-box" class="text-sm leading-relaxed text-slate-400 italic">
-            Your cited answer will appear here after you ask a question.
-          </div>
-        </div>
-
-        <!-- Retrieved Chunks Panel -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-          <div class="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <h2 class="text-sm font-semibold text-slate-900">Retrieved Chunks</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Top-4 matches ordered by pgvector cosine distance (<code class="font-mono text-[11px]">&lt;=&gt;</code>)</p>
+            <div class="flex items-center gap-2">
+              <div class="w-5 h-5 rounded-md bg-accent-50 border border-accent-100 flex items-center justify-center text-accent-600">
+                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3l1.9 5.8a2 2 0 001.3 1.3L21 12l-5.8 1.9a2 2 0 00-1.3 1.3L12 21l-1.9-5.8a2 2 0 00-1.3-1.3L3 12l5.8-1.9a2 2 0 001.3-1.3L12 3z"></path>
+                </svg>
+              </div>
+              <h2 class="text-sm font-semibold tracking-[-0.01em] text-slate-900">Answer</h2>
             </div>
-            <span id="chunk-result-count" class="text-xs font-mono text-slate-500">0 shown</span>
+            <span id="answer-meta" class="hidden text-[11px] font-medium px-2.5 py-0.5 rounded-full"></span>
           </div>
 
-          <div id="chunks-list" class="space-y-3">
-            <div class="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">
-              Source excerpts, page numbers, and similarity scores will appear here.
+          <div id="answer-box" class="text-[14px] leading-relaxed text-slate-700">
+            <div class="flex items-center gap-2.5 text-muted py-1">
+              <svg class="w-4 h-4 text-slate-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+              </svg>
+              <p class="text-[13px]">Your strictly grounded answer with clickable <code class="font-mono-raw text-[11px] bg-accent-50 text-accent-600 px-1.5 py-0.5 rounded">[p. X]</code> citations will appear here.</p>
             </div>
           </div>
-        </div>
+        </section>
+
+        <!-- Collapsible Retrieved Chunks Section -->
+        <section class="bg-white rounded-xl border border-line shadow-card overflow-hidden">
+          <button
+            id="chunks-toggle-btn"
+            type="button"
+            aria-expanded="true"
+            aria-controls="chunks-panel"
+            class="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition cursor-pointer"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <h2 class="text-sm font-semibold tracking-[-0.01em] text-slate-900">Retrieved Chunks</h2>
+              <span id="chunk-result-count" class="text-[11px] font-mono-raw font-medium bg-slate-100 text-muted px-2 py-0.5 rounded-md">0</span>
+              <span class="hidden sm:inline text-xs text-muted truncate">Cosine distance (<code class="font-mono-raw text-[11px]">&lt;=&gt;</code>)</span>
+            </div>
+            <svg id="chunks-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+
+          <div id="chunks-panel" class="border-t border-line/80 px-5 sm:px-6 py-5 bg-slate-50/40">
+            <div id="chunks-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <div class="md:col-span-2 flex flex-col items-center justify-center py-8 text-center">
+                <div class="w-8 h-8 rounded-lg bg-white border border-line shadow-card flex items-center justify-center text-slate-400 mb-2">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                    <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                    <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                    <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                  </svg>
+                </div>
+                <p class="text-xs text-muted">Top matching excerpts, page numbers, and similarity scores appear here.</p>
+              </div>
+            </div>
+          </div>
+        </section>
 
       </section>
     </div>
   </main>
 
-  <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 border-t border-slate-200/70 text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2">
-    <span>DocLens RAG &middot; FastAPI + PostgreSQL pgvector + Google Gemini</span>
-    <span id="footer-models" class="font-mono"></span>
+  <!-- Minimal Footer -->
+  <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 border-t border-line/70 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
+    <span>DocLens RAG &middot; FastAPI, PostgreSQL pgvector &amp; Google Gemini</span>
+    <span id="footer-models" class="font-mono-raw text-slate-500"></span>
   </footer>
 
   <script>
@@ -220,6 +347,8 @@
       selectedDocName: null,
       documents: [],
       lastChunks: [],
+      topK: 4,
+      chunksExpanded: true,
     };
 
     const el = {
@@ -228,19 +357,28 @@
       banner: document.getElementById('api-key-banner'),
       dismissBanner: document.getElementById('dismiss-banner-btn'),
       dropzone: document.getElementById('dropzone'),
+      dropzoneUploadIcon: document.getElementById('dropzone-upload-icon'),
+      dropzoneSpinner: document.getElementById('dropzone-spinner'),
       pdfInput: document.getElementById('pdf-input'),
       uploadStatus: document.getElementById('upload-status'),
       docCountPill: document.getElementById('doc-count-pill'),
+      scopeAllBtn: document.getElementById('scope-all-btn'),
+      scopeAllCheck: document.getElementById('scope-all-check'),
       documentsList: document.getElementById('documents-list'),
       scopePill: document.getElementById('scope-pill'),
+      topKSelect: document.getElementById('topk-select'),
       askForm: document.getElementById('ask-form'),
       questionInput: document.getElementById('question-input'),
       askBtn: document.getElementById('ask-btn'),
       askBtnLabel: document.getElementById('ask-btn-label'),
+      askArrowIcon: document.getElementById('ask-arrow-icon'),
       askSpinner: document.getElementById('ask-spinner'),
       askError: document.getElementById('ask-error'),
       answerMeta: document.getElementById('answer-meta'),
       answerBox: document.getElementById('answer-box'),
+      chunksToggleBtn: document.getElementById('chunks-toggle-btn'),
+      chunksChevron: document.getElementById('chunks-chevron'),
+      chunksPanel: document.getElementById('chunks-panel'),
       chunksList: document.getElementById('chunks-list'),
       chunkResultCount: document.getElementById('chunk-result-count'),
       footerModels: document.getElementById('footer-models'),
@@ -255,43 +393,58 @@
     function setBadge(node, tone, label) {
       const tones = {
         ok: {
-          wrap: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+          wrap: 'border-emerald-200/90 bg-emerald-50 text-emerald-700',
           dot: 'bg-emerald-500',
         },
         warn: {
-          wrap: 'border-amber-200 bg-amber-50 text-amber-800',
+          wrap: 'border-amber-200/90 bg-amber-50 text-amber-700',
           dot: 'bg-amber-500',
         },
         error: {
-          wrap: 'border-red-200 bg-red-50 text-red-800',
+          wrap: 'border-red-200/90 bg-red-50 text-red-700',
           dot: 'bg-red-500',
         },
       };
       const t = tones[tone] || tones.error;
-      node.className = `inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${t.wrap}`;
-      node.innerHTML = `<span class="w-2 h-2 rounded-full ${t.dot}"></span><span>${escapeHtml(label)}</span>`;
+      node.className = `inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium shadow-card transition-colors ${t.wrap}`;
+      node.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${t.dot}"></span><span>${escapeHtml(label)}</span>`;
+    }
+
+    function setUploading(isUploading) {
+      el.pdfInput.disabled = isUploading;
+      el.dropzoneUploadIcon.classList.toggle('hidden', isUploading);
+      el.dropzoneSpinner.classList.toggle('hidden', !isUploading);
+      el.dropzone.classList.toggle('pointer-events-none', isUploading);
+      el.dropzone.classList.toggle('opacity-80', isUploading);
     }
 
     function showUploadStatus(tone, message) {
       const styles = {
-        info: 'border-slate-200 bg-slate-50 text-slate-700',
+        info: 'border-accent-200 bg-accent-50 text-accent-700',
         ok: 'border-emerald-200 bg-emerald-50 text-emerald-800',
         error: 'border-red-200 bg-red-50 text-red-800',
       };
-      el.uploadStatus.className = `mt-3 text-xs rounded-lg px-3 py-2 border ${styles[tone] || styles.info}`;
+      el.uploadStatus.className = `mt-3 text-xs rounded-lg px-3 py-2 border transition-all ${styles[tone] || styles.info}`;
       el.uploadStatus.textContent = message;
+    }
+
+    function setChunksExpanded(expanded) {
+      state.chunksExpanded = expanded;
+      el.chunksToggleBtn.setAttribute('aria-expanded', String(expanded));
+      el.chunksPanel.classList.toggle('hidden', !expanded);
+      el.chunksChevron.classList.toggle('-rotate-90', !expanded);
     }
 
     function renderScopePill() {
       if (state.selectedDocId === null) {
-        el.scopePill.className = 'inline-flex items-center gap-1.5 text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full';
-        el.scopePill.textContent = 'Scope: All documents';
+        el.scopePill.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium bg-slate-100 text-muted px-2.5 py-0.5 rounded-full';
+        el.scopePill.textContent = 'All documents';
         return;
       }
-      el.scopePill.className = 'inline-flex items-center gap-1.5 text-xs bg-brand-50 text-brand-800 border border-brand-100 px-2.5 py-1 rounded-full font-medium';
+      el.scopePill.className = 'inline-flex items-center gap-1.5 text-[11px] font-medium bg-accent-50 text-accent-700 border border-accent-200/80 px-2.5 py-0.5 rounded-full';
       el.scopePill.innerHTML = `
-        <span class="truncate max-w-[200px]">Scope: ${escapeHtml(state.selectedDocName)}</span>
-        <button id="clear-scope-btn" type="button" class="text-brand-700 hover:text-brand-800 font-bold leading-none cursor-pointer" aria-label="Search all documents">&times;</button>
+        <span class="truncate max-w-[180px]">${escapeHtml(state.selectedDocName)}</span>
+        <button id="clear-scope-btn" type="button" class="text-accent-600 hover:text-accent-700 font-semibold leading-none cursor-pointer" aria-label="Search all documents">&times;</button>
       `;
       document.getElementById('clear-scope-btn').addEventListener('click', () => {
         state.selectedDocId = null;
@@ -304,9 +457,31 @@
     function renderDocuments() {
       el.docCountPill.textContent = String(state.documents.length);
       if (!state.documents.length) {
-        el.documentsList.innerHTML = '<li class="text-xs text-slate-400 italic py-4 text-center">No documents indexed yet.</li>';
+        el.scopeAllBtn.classList.add('hidden');
+        el.documentsList.innerHTML = `
+          <li class="py-7 px-3 flex flex-col items-center text-center">
+            <div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-slate-400 mb-2">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+              </svg>
+            </div>
+            <p class="text-xs text-muted">Upload a PDF to start asking questions.</p>
+          </li>
+        `;
         return;
       }
+
+      // Show "All documents" scope selector when 1+ documents exist
+      el.scopeAllBtn.classList.remove('hidden');
+      const allActive = state.selectedDocId === null;
+      el.scopeAllBtn.className = `w-full mb-2.5 flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-medium transition cursor-pointer ${
+        allActive
+          ? 'border-accent-200 bg-accent-50 text-accent-700'
+          : 'border-line bg-slate-50/70 text-muted hover:bg-slate-100 hover:text-slate-700'
+      }`;
+      el.scopeAllCheck.textContent = allActive ? 'Active' : 'Select';
+      el.scopeAllCheck.className = `text-[11px] ${allActive ? 'text-accent-600 font-semibold' : 'text-slate-400'}`;
 
       el.documentsList.innerHTML = state.documents.map((doc) => {
         const active = doc.id === state.selectedDocId;
@@ -319,21 +494,33 @@
             <button
               type="button"
               data-doc-id="${doc.id}"
-              class="w-full text-left rounded-xl border px-3 py-2.5 transition cursor-pointer ${
+              class="w-full text-left rounded-lg border px-3 py-2.5 transition-all duration-150 cursor-pointer ${
                 active
-                  ? 'border-brand-700 bg-brand-50/70 ring-1 ring-brand-700/20'
-                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                  ? 'border-accent-600 bg-accent-50/80 ring-1 ring-accent-500/20'
+                  : 'border-transparent hover:border-line hover:bg-slate-50'
               }"
             >
-              <div class="flex items-start justify-between gap-2">
-                <span class="text-sm font-medium text-slate-800 truncate">${escapeHtml(doc.filename)}</span>
-                <span class="text-[11px] font-mono text-slate-400 shrink-0">${escapeHtml(dateLabel)}</span>
-              </div>
-              <div class="mt-1 flex items-center gap-2 text-xs text-slate-500">
-                <span>${doc.page_count} ${doc.page_count === 1 ? 'page' : 'pages'}</span>
-                <span aria-hidden="true">&middot;</span>
-                <span>${doc.chunk_count} ${doc.chunk_count === 1 ? 'chunk' : 'chunks'}</span>
-                ${active ? '<span class="ml-auto text-[11px] font-medium text-brand-700">Selected</span>' : ''}
+              <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${
+                  active ? 'bg-accent-600 text-white' : 'bg-slate-100 text-slate-500'
+                }">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                  </svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[13px] font-medium truncate ${active ? 'text-accent-700' : 'text-slate-800'}">${escapeHtml(doc.filename)}</span>
+                    <span class="text-[10px] font-mono-raw text-slate-400 shrink-0">${escapeHtml(dateLabel)}</span>
+                  </div>
+                  <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted">
+                    <span>${doc.page_count} ${doc.page_count === 1 ? 'pg' : 'pgs'}</span>
+                    <span class="text-slate-300">&middot;</span>
+                    <span>${doc.chunk_count} ${doc.chunk_count === 1 ? 'chunk' : 'chunks'}</span>
+                    ${active ? '<span class="ml-auto text-[10px] font-semibold text-accent-600 uppercase tracking-wide">Scoped</span>' : ''}
+                  </div>
+                </div>
               </div>
             </button>
           </li>
@@ -361,12 +548,15 @@
       const escaped = escapeHtml(answerText);
       const withChips = escaped.replace(
         /\[p\.\s*(\d+)\]/gi,
-        '<button type="button" data-cite-page="$1" class="inline-flex items-center font-mono text-[11px] font-medium bg-brand-50 text-brand-800 border border-brand-100 rounded px-1.5 py-0.5 mx-0.5 hover:bg-brand-100 transition cursor-pointer">[p. $1]</button>'
+        '<button type="button" data-cite-page="$1" class="inline-flex items-center font-mono-raw text-[11px] font-medium bg-accent-50 text-accent-600 border border-accent-200/80 rounded-md px-1.5 py-0.5 mx-0.5 hover:bg-accent-100 hover:border-accent-200 transition cursor-pointer">[p. $1]</button>'
       );
       return withChips.replace(/\n/g, '<br />');
     }
 
     function highlightChunksForPage(pageNum) {
+      if (!state.chunksExpanded) {
+        setChunksExpanded(true);
+      }
       const matches = el.chunksList.querySelectorAll(`[data-chunk-page="${pageNum}"]`);
       if (!matches.length) return;
       matches[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -377,41 +567,69 @@
       });
     }
 
+    function renderLoadingSkeletons() {
+      el.answerMeta.classList.add('hidden');
+      el.answerBox.innerHTML = `
+        <div class="space-y-2.5 py-1" aria-label="Generating answer">
+          <div class="h-3.5 rounded-full skeleton w-11/12"></div>
+          <div class="h-3.5 rounded-full skeleton w-full"></div>
+          <div class="h-3.5 rounded-full skeleton w-3/4"></div>
+        </div>
+      `;
+
+      const count = state.topK;
+      el.chunksList.innerHTML = Array.from({ length: count }).map(() => `
+        <div class="rounded-xl border border-line bg-white p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="h-4 w-24 rounded skeleton"></div>
+            <div class="h-3 w-16 rounded skeleton"></div>
+          </div>
+          <div class="space-y-2">
+            <div class="h-3 rounded skeleton w-full"></div>
+            <div class="h-3 rounded skeleton w-10/12"></div>
+            <div class="h-3 rounded skeleton w-2/3"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
     function renderChunks(chunks) {
       state.lastChunks = chunks;
-      el.chunkResultCount.textContent = `${chunks.length} shown`;
+      const visibleChunks = chunks.slice(0, state.topK);
+      el.chunkResultCount.textContent = String(visibleChunks.length);
 
-      if (!chunks.length) {
+      if (!visibleChunks.length) {
         el.chunksList.innerHTML = `
-          <div class="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">
-            No matching chunks found in the database. Upload a PDF first.
+          <div class="md:col-span-2 flex flex-col items-center justify-center py-8 text-center">
+            <p class="text-xs text-muted">No matching chunks found in the database. Upload a PDF first.</p>
           </div>
         `;
         return;
       }
 
-      el.chunksList.innerHTML = chunks.map((chunk, idx) => {
+      el.chunksList.innerHTML = visibleChunks.map((chunk, idx) => {
         const score = Math.max(0, Math.min(1, Number(chunk.similarity) || 0));
         const pct = Math.round(score * 100);
         return `
           <article
             data-chunk-page="${chunk.page_number}"
-            class="rounded-xl border border-slate-200 bg-white p-4 transition"
+            class="group flex flex-col rounded-xl border border-line bg-white p-4 shadow-card hover:border-slate-300 transition-all duration-150"
           >
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="font-mono text-[11px] font-semibold bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded">#${idx + 1}</span>
-                <span class="font-mono text-[11px] font-medium bg-brand-50 text-brand-800 border border-brand-100 px-2 py-0.5 rounded">p. ${chunk.page_number}</span>
-                <span class="text-xs text-slate-600 truncate">${escapeHtml(chunk.filename)}</span>
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-mono-raw text-[10px] font-semibold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">#${idx + 1}</span>
+                <span class="font-mono-raw text-[11px] font-medium bg-accent-50 text-accent-600 border border-accent-200/70 px-1.5 py-0.5 rounded">p. ${chunk.page_number}</span>
+                <span class="text-[11px] text-muted truncate">${escapeHtml(chunk.filename)}</span>
               </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <div class="w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden" aria-hidden="true">
-                  <div class="h-full bg-brand-600 rounded-full" style="width: ${pct}%"></div>
-                </div>
-                <span class="font-mono text-[11px] text-slate-600 w-12 text-right">${score.toFixed(3)}</span>
-              </div>
+              <span class="font-mono-raw text-[11px] font-medium text-slate-600 shrink-0">${score.toFixed(3)}</span>
             </div>
-            <p class="text-xs sm:text-[13px] leading-relaxed text-slate-700 whitespace-pre-wrap">${escapeHtml(chunk.content)}</p>
+
+            <!-- Slim similarity score progress bar -->
+            <div class="w-full h-1 bg-slate-100 rounded-full overflow-hidden mb-3" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="Similarity score ${pct}%">
+              <div class="h-full bg-accent-600 rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+            </div>
+
+            <p class="text-[12.5px] leading-relaxed text-slate-700 whitespace-pre-wrap line-clamp-6 group-hover:line-clamp-none transition-all">${escapeHtml(chunk.content)}</p>
           </article>
         `;
       }).join('');
@@ -432,17 +650,17 @@
         }
 
         if (data.gemini_configured) {
-          setBadge(el.badgeGemini, 'ok', 'GEMINI_API_KEY ready');
+          setBadge(el.badgeGemini, 'ok', 'Gemini API');
           el.banner.classList.add('hidden');
         } else {
-          setBadge(el.badgeGemini, 'warn', 'GEMINI_API_KEY missing');
+          setBadge(el.badgeGemini, 'warn', 'Gemini API missing');
           el.banner.classList.remove('hidden');
         }
 
         el.footerModels.textContent = `${data.embedding_model} (${data.embedding_dim}d) · ${data.generation_model}`;
       } catch (_err) {
-        setBadge(el.badgePg, 'error', 'API unreachable');
-        setBadge(el.badgeGemini, 'error', 'Unknown');
+        setBadge(el.badgePg, 'error', 'API offline');
+        setBadge(el.badgeGemini, 'error', 'Unavailable');
       }
     }
 
@@ -470,7 +688,8 @@
         return;
       }
 
-      showUploadStatus('info', `Indexing "${file.name}" — extracting pages & generating embeddings...`);
+      setUploading(true);
+      showUploadStatus('info', `Indexing "${file.name}" — extracting & embedding pages...`);
       const formData = new FormData();
       formData.append('file', file);
 
@@ -490,6 +709,7 @@
       } catch (err) {
         showUploadStatus('error', err.message || 'Upload failed.');
       } finally {
+        setUploading(false);
         el.pdfInput.value = '';
       }
     }
@@ -501,12 +721,11 @@
 
       el.askError.classList.add('hidden');
       el.askBtn.disabled = true;
-      el.askBtnLabel.textContent = 'Searching...';
+      el.askBtnLabel.textContent = 'Thinking...';
+      el.askArrowIcon.classList.add('hidden');
       el.askSpinner.classList.remove('hidden');
 
-      el.answerMeta.classList.add('hidden');
-      el.answerBox.className = 'text-sm leading-relaxed text-slate-400 italic';
-      el.answerBox.textContent = 'Retrieving relevant chunks and generating a grounded answer...';
+      renderLoadingSkeletons();
 
       try {
         const res = await fetch('/ask', {
@@ -523,15 +742,14 @@
         }
 
         if (data.grounded_fallback) {
-          el.answerMeta.textContent = 'Fallback · Not in context';
-          el.answerMeta.className = 'text-xs font-medium px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
+          el.answerMeta.textContent = 'Fallback · Not in document';
+          el.answerMeta.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
         } else {
-          el.answerMeta.textContent = 'Grounded response';
-          el.answerMeta.className = 'text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200';
+          el.answerMeta.textContent = 'Grounded';
+          el.answerMeta.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
         }
 
-        el.answerBox.className = 'text-sm leading-relaxed text-slate-800';
-        el.answerBox.innerHTML = formatAnswerWithCitations(data.answer);
+        el.answerBox.innerHTML = `<div class="text-[14px] leading-relaxed text-slate-800">${formatAnswerWithCitations(data.answer)}</div>`;
         el.answerBox.querySelectorAll('button[data-cite-page]').forEach((btn) => {
           btn.addEventListener('click', () => {
             highlightChunksForPage(btn.getAttribute('data-cite-page'));
@@ -540,13 +758,21 @@
 
         renderChunks(Array.isArray(data.chunks) ? data.chunks : []);
       } catch (err) {
-        el.askError.textContent = err.message || 'Could not answer your question.';
+        el.askError.innerHTML = `
+          <svg class="w-3.5 h-3.5 text-red-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <span>${escapeHtml(err.message || 'Could not answer your question.')}</span>
+        `;
         el.askError.classList.remove('hidden');
-        el.answerBox.className = 'text-sm leading-relaxed text-slate-400 italic';
-        el.answerBox.textContent = 'Unable to generate an answer right now.';
+        el.answerBox.innerHTML = `<p class="text-[13px] text-muted">Unable to generate an answer right now.</p>`;
+        renderChunks(state.lastChunks);
       } finally {
         el.askBtn.disabled = false;
         el.askBtnLabel.textContent = 'Ask';
+        el.askArrowIcon.classList.remove('hidden');
         el.askSpinner.classList.add('hidden');
       }
     }
@@ -555,16 +781,34 @@
     el.dismissBanner.addEventListener('click', () => el.banner.classList.add('hidden'));
     el.pdfInput.addEventListener('change', (e) => uploadFile(e.target.files[0]));
 
+    el.scopeAllBtn.addEventListener('click', () => {
+      state.selectedDocId = null;
+      state.selectedDocName = null;
+      renderScopePill();
+      renderDocuments();
+    });
+
+    el.topKSelect.addEventListener('change', (e) => {
+      state.topK = Number(e.target.value) || 4;
+      if (state.lastChunks.length) {
+        renderChunks(state.lastChunks);
+      }
+    });
+
+    el.chunksToggleBtn.addEventListener('click', () => {
+      setChunksExpanded(!state.chunksExpanded);
+    });
+
     ['dragenter', 'dragover'].forEach((evt) => {
       el.dropzone.addEventListener(evt, (e) => {
         e.preventDefault();
-        el.dropzone.classList.add('border-brand-700', 'bg-brand-50/60');
+        el.dropzone.classList.add('border-accent-600', 'bg-accent-50/70');
       });
     });
     ['dragleave', 'drop'].forEach((evt) => {
       el.dropzone.addEventListener(evt, (e) => {
         e.preventDefault();
-        el.dropzone.classList.remove('border-brand-700', 'bg-brand-50/60');
+        el.dropzone.classList.remove('border-accent-600', 'bg-accent-50/70');
       });
     });
     el.dropzone.addEventListener('drop', (e) => {
