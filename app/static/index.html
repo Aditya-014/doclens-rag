@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocLens RAG — Grounded PDF Q&amp;A</title>
+  <meta name="description" content="Upload PDFs, search with PostgreSQL pgvector cosine similarity, and get strictly grounded answers with inline page citations powered by Gemini." />
+  <link rel="icon" href="/favicon.ico" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#F0FDFA',
+              100: '#CCFBF1',
+              600: '#0D9488',
+              700: '#0F766E',
+              800: '#115E59',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    @keyframes pulseHighlight {
+      0%   { box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.35); background-color: #F0FDFA; }
+      100% { box-shadow: 0 0 0 0 rgba(15, 118, 110, 0); background-color: #FFFFFF; }
+    }
+    .chunk-highlight {
+      animation: pulseHighlight 1.6s ease-out;
+      border-color: #0F766E !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-brand-700 flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="6"></circle>
+            <line x1="20" y1="20" x2="15.5" y2="15.5"></line>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-semibold tracking-tight text-slate-900 leading-tight">DocLens RAG</h1>
+          <p class="text-xs text-slate-500 truncate">Grounded PDF Q&amp;A &middot; pgvector &amp; Gemini</p>
+        </div>
+      </div>
+
+      <!-- Status badges -->
+      <div class="flex items-center gap-2 shrink-0" aria-live="polite">
+        <span id="badge-pgvector" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600">
+          <span class="w-2 h-2 rounded-full bg-slate-300"></span>
+          <span>pgvector: checking</span>
+        </span>
+        <span id="badge-gemini" class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600">
+          <span class="w-2 h-2 rounded-full bg-slate-300"></span>
+          <span>GEMINI_API_KEY: checking</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Optional notice when GEMINI_API_KEY is missing -->
+  <div id="api-key-banner" class="hidden bg-amber-50 border-b border-amber-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4 text-xs sm:text-sm text-amber-900">
+      <p>
+        <strong class="font-semibold">GEMINI_API_KEY not set.</strong>
+        Copy <code class="font-mono bg-amber-100 px-1.5 py-0.5 rounded text-xs">.env.example</code> to
+        <code class="font-mono bg-amber-100 px-1.5 py-0.5 rounded text-xs">.env</code>, add your Gemini API key, and restart the container to upload and ask questions.
+      </p>
+      <button id="dismiss-banner-btn" type="button" class="text-amber-700 hover:text-amber-900 font-medium shrink-0 cursor-pointer">Dismiss</button>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Upload & Documents -->
+      <aside class="lg:col-span-4 space-y-6">
+
+        <!-- PDF Upload Dropzone -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-slate-900">Upload PDF</h2>
+            <span class="text-xs text-slate-400">Max 20 MB</span>
+          </div>
+
+          <label
+            id="dropzone"
+            for="pdf-input"
+            class="group flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/70 px-4 py-7 text-center cursor-pointer transition-colors hover:border-brand-600 hover:bg-brand-50/40"
+          >
+            <input id="pdf-input" type="file" accept="application/pdf,.pdf" class="sr-only" />
+            <div class="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center mb-3 text-slate-500 group-hover:text-brand-700 group-hover:border-brand-100 transition-colors">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 16V4"></path>
+                <path d="m7 9 5-5 5 5"></path>
+                <path d="M20 16v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3"></path>
+              </svg>
+            </div>
+            <p class="text-sm font-medium text-slate-700">Drop a PDF here, or <span class="text-brand-700 underline underline-offset-2">browse</span></p>
+            <p class="text-xs text-slate-500 mt-1">Text is chunked (~500 chars) &amp; embedded into pgvector</p>
+          </label>
+
+          <div id="upload-status" class="hidden mt-3 text-xs rounded-lg px-3 py-2 border" role="status"></div>
+        </section>
+
+        <!-- Indexed Documents -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-slate-900">Indexed Documents</h2>
+            <span id="doc-count-pill" class="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">0</span>
+          </div>
+
+          <p class="text-xs text-slate-500 mb-3">Click a document to focus retrieval on it, or query all indexed files.</p>
+
+          <ul id="documents-list" class="space-y-2">
+            <li class="text-xs text-slate-400 italic py-4 text-center">No documents indexed yet.</li>
+          </ul>
+        </section>
+      </aside>
+
+      <!-- Right Column: Ask, Answer, Retrieved Chunks -->
+      <section class="lg:col-span-8 space-y-6">
+
+        <!-- Question Input -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-semibold text-slate-900">Ask Your Documents</h2>
+            <div id="scope-pill" class="inline-flex items-center gap-1.5 text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full">
+              <span>Scope: All documents</span>
+            </div>
+          </div>
+
+          <form id="ask-form" class="space-y-3">
+            <label for="question-input" class="sr-only">Your question</label>
+            <textarea
+              id="question-input"
+              rows="2"
+              maxlength="1000"
+              placeholder="Ask a specific question about your uploaded PDF..."
+              class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-600/30 focus:border-brand-700 resize-none transition"
+            ></textarea>
+
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-xs text-slate-400 hidden sm:inline">Press <kbd class="font-mono bg-slate-100 border border-slate-200 rounded px-1 py-0.5 text-[11px]">Enter</kbd> to ask &middot; <kbd class="font-mono bg-slate-100 border border-slate-200 rounded px-1 py-0.5 text-[11px]">Shift+Enter</kbd> for newline</span>
+              <button
+                id="ask-btn"
+                type="submit"
+                class="ml-auto inline-flex items-center gap-2 rounded-xl bg-brand-700 hover:bg-brand-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-medium px-4 py-2 transition shadow-sm cursor-pointer"
+              >
+                <span id="ask-btn-label">Ask</span>
+                <svg id="ask-spinner" class="hidden w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+                </svg>
+              </button>
+            </div>
+          </form>
+
+          <div id="ask-error" class="hidden mt-3 text-xs rounded-lg border border-red-200 bg-red-50 text-red-800 px-3 py-2" role="alert"></div>
+        </div>
+
+        <!-- Grounded Answer Box -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-semibold text-slate-900">Grounded Answer</h2>
+            <span id="answer-meta" class="hidden text-xs font-medium px-2.5 py-0.5 rounded-full"></span>
+          </div>
+
+          <div id="answer-box" class="text-sm leading-relaxed text-slate-400 italic">
+            Your cited answer will appear here after you ask a question.
+          </div>
+        </div>
+
+        <!-- Retrieved Chunks Panel -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900">Retrieved Chunks</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Top-4 matches ordered by pgvector cosine distance (<code class="font-mono text-[11px]">&lt;=&gt;</code>)</p>
+            </div>
+            <span id="chunk-result-count" class="text-xs font-mono text-slate-500">0 shown</span>
+          </div>
+
+          <div id="chunks-list" class="space-y-3">
+            <div class="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">
+              Source excerpts, page numbers, and similarity scores will appear here.
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 border-t border-slate-200/70 text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2">
+    <span>DocLens RAG &middot; FastAPI + PostgreSQL pgvector + Google Gemini</span>
+    <span id="footer-models" class="font-mono"></span>
+  </footer>
+
+  <script>
+    const state = {
+      selectedDocId: null,
+      selectedDocName: null,
+      documents: [],
+      lastChunks: [],
+    };
+
+    const el = {
+      badgePg: document.getElementById('badge-pgvector'),
+      badgeGemini: document.getElementById('badge-gemini'),
+      banner: document.getElementById('api-key-banner'),
+      dismissBanner: document.getElementById('dismiss-banner-btn'),
+      dropzone: document.getElementById('dropzone'),
+      pdfInput: document.getElementById('pdf-input'),
+      uploadStatus: document.getElementById('upload-status'),
+      docCountPill: document.getElementById('doc-count-pill'),
+      documentsList: document.getElementById('documents-list'),
+      scopePill: document.getElementById('scope-pill'),
+      askForm: document.getElementById('ask-form'),
+      questionInput: document.getElementById('question-input'),
+      askBtn: document.getElementById('ask-btn'),
+      askBtnLabel: document.getElementById('ask-btn-label'),
+      askSpinner: document.getElementById('ask-spinner'),
+      askError: document.getElementById('ask-error'),
+      answerMeta: document.getElementById('answer-meta'),
+      answerBox: document.getElementById('answer-box'),
+      chunksList: document.getElementById('chunks-list'),
+      chunkResultCount: document.getElementById('chunk-result-count'),
+      footerModels: document.getElementById('footer-models'),
+    };
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = String(str ?? '');
+      return div.innerHTML;
+    }
+
+    function setBadge(node, tone, label) {
+      const tones = {
+        ok: {
+          wrap: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+          dot: 'bg-emerald-500',
+        },
+        warn: {
+          wrap: 'border-amber-200 bg-amber-50 text-amber-800',
+          dot: 'bg-amber-500',
+        },
+        error: {
+          wrap: 'border-red-200 bg-red-50 text-red-800',
+          dot: 'bg-red-500',
+        },
+      };
+      const t = tones[tone] || tones.error;
+      node.className = `inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${t.wrap}`;
+      node.innerHTML = `<span class="w-2 h-2 rounded-full ${t.dot}"></span><span>${escapeHtml(label)}</span>`;
+    }
+
+    function showUploadStatus(tone, message) {
+      const styles = {
+        info: 'border-slate-200 bg-slate-50 text-slate-700',
+        ok: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+        error: 'border-red-200 bg-red-50 text-red-800',
+      };
+      el.uploadStatus.className = `mt-3 text-xs rounded-lg px-3 py-2 border ${styles[tone] || styles.info}`;
+      el.uploadStatus.textContent = message;
+    }
+
+    function renderScopePill() {
+      if (state.selectedDocId === null) {
+        el.scopePill.className = 'inline-flex items-center gap-1.5 text-xs bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full';
+        el.scopePill.textContent = 'Scope: All documents';
+        return;
+      }
+      el.scopePill.className = 'inline-flex items-center gap-1.5 text-xs bg-brand-50 text-brand-800 border border-brand-100 px-2.5 py-1 rounded-full font-medium';
+      el.scopePill.innerHTML = `
+        <span class="truncate max-w-[200px]">Scope: ${escapeHtml(state.selectedDocName)}</span>
+        <button id="clear-scope-btn" type="button" class="text-brand-700 hover:text-brand-800 font-bold leading-none cursor-pointer" aria-label="Search all documents">&times;</button>
+      `;
+      document.getElementById('clear-scope-btn').addEventListener('click', () => {
+        state.selectedDocId = null;
+        state.selectedDocName = null;
+        renderScopePill();
+        renderDocuments();
+      });
+    }
+
+    function renderDocuments() {
+      el.docCountPill.textContent = String(state.documents.length);
+      if (!state.documents.length) {
+        el.documentsList.innerHTML = '<li class="text-xs text-slate-400 italic py-4 text-center">No documents indexed yet.</li>';
+        return;
+      }
+
+      el.documentsList.innerHTML = state.documents.map((doc) => {
+        const active = doc.id === state.selectedDocId;
+        const dateLabel = new Date(doc.created_at).toLocaleDateString(undefined, {
+          month: 'short',
+          day: 'numeric',
+        });
+        return `
+          <li>
+            <button
+              type="button"
+              data-doc-id="${doc.id}"
+              class="w-full text-left rounded-xl border px-3 py-2.5 transition cursor-pointer ${
+                active
+                  ? 'border-brand-700 bg-brand-50/70 ring-1 ring-brand-700/20'
+                  : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+              }"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <span class="text-sm font-medium text-slate-800 truncate">${escapeHtml(doc.filename)}</span>
+                <span class="text-[11px] font-mono text-slate-400 shrink-0">${escapeHtml(dateLabel)}</span>
+              </div>
+              <div class="mt-1 flex items-center gap-2 text-xs text-slate-500">
+                <span>${doc.page_count} ${doc.page_count === 1 ? 'page' : 'pages'}</span>
+                <span aria-hidden="true">&middot;</span>
+                <span>${doc.chunk_count} ${doc.chunk_count === 1 ? 'chunk' : 'chunks'}</span>
+                ${active ? '<span class="ml-auto text-[11px] font-medium text-brand-700">Selected</span>' : ''}
+              </div>
+            </button>
+          </li>
+        `;
+      }).join('');
+
+      el.documentsList.querySelectorAll('button[data-doc-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-doc-id'));
+          if (state.selectedDocId === id) {
+            state.selectedDocId = null;
+            state.selectedDocName = null;
+          } else {
+            const doc = state.documents.find((d) => d.id === id);
+            state.selectedDocId = id;
+            state.selectedDocName = doc ? doc.filename : 'Selected PDF';
+          }
+          renderScopePill();
+          renderDocuments();
+        });
+      });
+    }
+
+    function formatAnswerWithCitations(answerText) {
+      const escaped = escapeHtml(answerText);
+      const withChips = escaped.replace(
+        /\[p\.\s*(\d+)\]/gi,
+        '<button type="button" data-cite-page="$1" class="inline-flex items-center font-mono text-[11px] font-medium bg-brand-50 text-brand-800 border border-brand-100 rounded px-1.5 py-0.5 mx-0.5 hover:bg-brand-100 transition cursor-pointer">[p. $1]</button>'
+      );
+      return withChips.replace(/\n/g, '<br />');
+    }
+
+    function highlightChunksForPage(pageNum) {
+      const matches = el.chunksList.querySelectorAll(`[data-chunk-page="${pageNum}"]`);
+      if (!matches.length) return;
+      matches[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      matches.forEach((card) => {
+        card.classList.remove('chunk-highlight');
+        void card.offsetWidth;
+        card.classList.add('chunk-highlight');
+      });
+    }
+
+    function renderChunks(chunks) {
+      state.lastChunks = chunks;
+      el.chunkResultCount.textContent = `${chunks.length} shown`;
+
+      if (!chunks.length) {
+        el.chunksList.innerHTML = `
+          <div class="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-400">
+            No matching chunks found in the database. Upload a PDF first.
+          </div>
+        `;
+        return;
+      }
+
+      el.chunksList.innerHTML = chunks.map((chunk, idx) => {
+        const score = Math.max(0, Math.min(1, Number(chunk.similarity) || 0));
+        const pct = Math.round(score * 100);
+        return `
+          <article
+            data-chunk-page="${chunk.page_number}"
+            class="rounded-xl border border-slate-200 bg-white p-4 transition"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-mono text-[11px] font-semibold bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded">#${idx + 1}</span>
+                <span class="font-mono text-[11px] font-medium bg-brand-50 text-brand-800 border border-brand-100 px-2 py-0.5 rounded">p. ${chunk.page_number}</span>
+                <span class="text-xs text-slate-600 truncate">${escapeHtml(chunk.filename)}</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <div class="w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden" aria-hidden="true">
+                  <div class="h-full bg-brand-600 rounded-full" style="width: ${pct}%"></div>
+                </div>
+                <span class="font-mono text-[11px] text-slate-600 w-12 text-right">${score.toFixed(3)}</span>
+              </div>
+            </div>
+            <p class="text-xs sm:text-[13px] leading-relaxed text-slate-700 whitespace-pre-wrap">${escapeHtml(chunk.content)}</p>
+          </article>
+        `;
+      }).join('');
+    }
+
+    async function loadHealth() {
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+
+        if (data.pgvector_ok) {
+          const ver = data.pgvector_version ? ` v${data.pgvector_version}` : '';
+          setBadge(el.badgePg, 'ok', `pgvector${ver}`);
+        } else if (data.db_ok) {
+          setBadge(el.badgePg, 'warn', 'pgvector missing');
+        } else {
+          setBadge(el.badgePg, 'error', 'DB offline');
+        }
+
+        if (data.gemini_configured) {
+          setBadge(el.badgeGemini, 'ok', 'GEMINI_API_KEY ready');
+          el.banner.classList.add('hidden');
+        } else {
+          setBadge(el.badgeGemini, 'warn', 'GEMINI_API_KEY missing');
+          el.banner.classList.remove('hidden');
+        }
+
+        el.footerModels.textContent = `${data.embedding_model} (${data.embedding_dim}d) · ${data.generation_model}`;
+      } catch (_err) {
+        setBadge(el.badgePg, 'error', 'API unreachable');
+        setBadge(el.badgeGemini, 'error', 'Unknown');
+      }
+    }
+
+    async function loadDocuments() {
+      try {
+        const res = await fetch('/documents');
+        if (!res.ok) return;
+        const data = await res.json();
+        state.documents = Array.isArray(data.documents) ? data.documents : [];
+        if (state.selectedDocId && !state.documents.some((d) => d.id === state.selectedDocId)) {
+          state.selectedDocId = null;
+          state.selectedDocName = null;
+          renderScopePill();
+        }
+        renderDocuments();
+      } catch (_err) {
+        // Keep existing UI state if refresh fails transiently.
+      }
+    }
+
+    async function uploadFile(file) {
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith('.pdf')) {
+        showUploadStatus('error', 'Please select a valid .pdf file.');
+        return;
+      }
+
+      showUploadStatus('info', `Indexing "${file.name}" — extracting pages & generating embeddings...`);
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        const res = await fetch('/upload', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || `Upload failed (${res.status}).`);
+        }
+        const doc = data.document;
+        showUploadStatus(
+          'ok',
+          `Indexed "${doc.filename}" (${doc.page_count} pages, ${doc.chunk_count} chunks).`
+        );
+        await loadDocuments();
+        await loadHealth();
+      } catch (err) {
+        showUploadStatus('error', err.message || 'Upload failed.');
+      } finally {
+        el.pdfInput.value = '';
+      }
+    }
+
+    async function submitQuestion(event) {
+      event.preventDefault();
+      const question = el.questionInput.value.trim();
+      if (!question) return;
+
+      el.askError.classList.add('hidden');
+      el.askBtn.disabled = true;
+      el.askBtnLabel.textContent = 'Searching...';
+      el.askSpinner.classList.remove('hidden');
+
+      el.answerMeta.classList.add('hidden');
+      el.answerBox.className = 'text-sm leading-relaxed text-slate-400 italic';
+      el.answerBox.textContent = 'Retrieving relevant chunks and generating a grounded answer...';
+
+      try {
+        const res = await fetch('/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            question,
+            document_id: state.selectedDocId,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || `Request failed (${res.status}).`);
+        }
+
+        if (data.grounded_fallback) {
+          el.answerMeta.textContent = 'Fallback · Not in context';
+          el.answerMeta.className = 'text-xs font-medium px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
+        } else {
+          el.answerMeta.textContent = 'Grounded response';
+          el.answerMeta.className = 'text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200';
+        }
+
+        el.answerBox.className = 'text-sm leading-relaxed text-slate-800';
+        el.answerBox.innerHTML = formatAnswerWithCitations(data.answer);
+        el.answerBox.querySelectorAll('button[data-cite-page]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            highlightChunksForPage(btn.getAttribute('data-cite-page'));
+          });
+        });
+
+        renderChunks(Array.isArray(data.chunks) ? data.chunks : []);
+      } catch (err) {
+        el.askError.textContent = err.message || 'Could not answer your question.';
+        el.askError.classList.remove('hidden');
+        el.answerBox.className = 'text-sm leading-relaxed text-slate-400 italic';
+        el.answerBox.textContent = 'Unable to generate an answer right now.';
+      } finally {
+        el.askBtn.disabled = false;
+        el.askBtnLabel.textContent = 'Ask';
+        el.askSpinner.classList.add('hidden');
+      }
+    }
+
+    // Event bindings
+    el.dismissBanner.addEventListener('click', () => el.banner.classList.add('hidden'));
+    el.pdfInput.addEventListener('change', (e) => uploadFile(e.target.files[0]));
+
+    ['dragenter', 'dragover'].forEach((evt) => {
+      el.dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        el.dropzone.classList.add('border-brand-700', 'bg-brand-50/60');
+      });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+      el.dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        el.dropzone.classList.remove('border-brand-700', 'bg-brand-50/60');
+      });
+    });
+    el.dropzone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      uploadFile(file);
+    });
+
+    el.askForm.addEventListener('submit', submitQuestion);
+    el.questionInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        el.askForm.requestSubmit();
+      }
+    });
+
+    // Initial boot
+    loadHealth();
+    loadDocuments();
+  </script>
+</body>
+</html>

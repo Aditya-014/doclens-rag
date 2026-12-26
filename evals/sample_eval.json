@@ -1,0 +1,37 @@
+[
+  {
+    "id": "Q1",
+    "question": "What is the main objective or overview described at the start of the document?",
+    "expected_pages": [1],
+    "expected_keywords": ["overview", "objective", "purpose", "introduction"],
+    "expect_fallback": false
+  },
+  {
+    "id": "Q2",
+    "question": "What system architecture or core components are used?",
+    "expected_pages": [1, 2],
+    "expected_keywords": ["architecture", "component", "system", "api"],
+    "expect_fallback": false
+  },
+  {
+    "id": "Q3",
+    "question": "What configuration, setup steps, or prerequisites are listed?",
+    "expected_pages": [2, 3],
+    "expected_keywords": ["setup", "install", "configuration", "requirement"],
+    "expect_fallback": false
+  },
+  {
+    "id": "Q4",
+    "question": "What metrics, results, or limitations are mentioned in the report?",
+    "expected_pages": [3, 4],
+    "expected_keywords": ["metric", "result", "limitation", "performance"],
+    "expect_fallback": false
+  },
+  {
+    "id": "Q5",
+    "question": "What was the winning lottery number in Tokyo on March 14, 1998?",
+    "expected_pages": [],
+    "expected_keywords": [],
+    "expect_fallback": true
+  }
+]
