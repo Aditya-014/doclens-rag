@@ -1,5 +1,7 @@
 # DocLens RAG
 
+**Live Demo:** [https://doclens-rag-production.up.railway.app](https://doclens-rag-production.up.railway.app)
+
 A minimal, interview-ready **Chat with Your Documents** (RAG) web app built with **FastAPI**, **PostgreSQL 16 + pgvector**, **Google Gemini (`google-genai`)**, and **Docker**.
 
 Every module is intentionally small, cleanly commented, and free of heavy frameworks (no LangChain, Redis, Celery, or auth boilerplate) so you can walk through every line of code in a technical interview.
